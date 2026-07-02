@@ -56,6 +56,7 @@ enum {
 
 typedef struct Bunch		Bunch;
 typedef struct Color		Color;
+typedef struct TSampler		TSampler;
 typedef struct Texture		Texture;
 typedef struct Cubemap		Cubemap;
 typedef struct Vertexattr	Vertexattr;
@@ -96,12 +97,21 @@ struct Color
 	double	r, g, b, a;
 };
 
+struct TSampler
+{
+	Memimage	*image;
+	uchar		*a;
+	int		bpl;
+	int		cmask;
+	ulong		(*fn)(TSampler*, Point);
+};
+
 struct Texture
 {
 	Ref;
+	TSampler;
 	int		type;
 	char		*file;
-	Memimage	*image;
 };
 
 struct Cubemap
@@ -472,6 +482,7 @@ void		compactmodel(Model*);
 
 /* texture */
 Texture*	alloctexture(int, Memimage*);
+Texture*	readtexture(int, int);
 Texture*	reftexture(Texture*);
 Texture*	duptexture(Texture*);
 void		freetexture(Texture*);

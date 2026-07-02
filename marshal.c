@@ -55,7 +55,6 @@ readmodel(int fd)
 	Primitive P;
 	Material mtl;
 	Model *m;
-	Memimage *mi;
 	Biobuf *bin;
 	void *vp;
 	char *line, *f[10], *s, assets[200], buf[256];
@@ -143,12 +142,7 @@ notexture:
 					error(&curline, "could not read texture '%s'", f[1]);
 					goto getout;
 				}
-				mi = readmemimage(texfd);
-				if(mi == nil){
-					close(texfd);
-					goto notexture;
-				}
-				mtl.diffusemap = alloctexture(sRGBTexture, mi);
+				mtl.diffusemap = readtexture(texfd, sRGBTexture);
 				close(texfd);
 			}else if(strcmp(f[0], "specular") == 0){
 				if(nf != 4 && nf != 5){
@@ -174,12 +168,7 @@ notexture:
 				texfd = open(buf, OREAD);
 				if(texfd < 0)
 					goto notexture;
-				mi = readmemimage(texfd);
-				if(mi == nil){
-					close(texfd);
-					goto notexture;
-				}
-				mtl.specularmap = alloctexture(RAWTexture, mi);
+				mtl.specularmap = readtexture(texfd, RAWTexture);
 				close(texfd);
 			}else if(strcmp(f[0], "shininess") == 0){
 				if(nf != 2){
@@ -201,12 +190,7 @@ notexture:
 				texfd = open(buf, OREAD);
 				if(texfd < 0)
 					goto notexture;
-				mi = readmemimage(texfd);
-				if(mi == nil){
-					close(texfd);
-					goto notexture;
-				}
-				mtl.normalmap = alloctexture(RAWTexture, mi);
+				mtl.normalmap = readtexture(texfd, RAWTexture);
 				close(texfd);
 			}else{
 				error(&curline, "unknown mtl parameter '%s'", f[0]);
