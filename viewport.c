@@ -7,11 +7,29 @@
 #include "graphics.h"
 #include "internal.h"
 
+static Point
+xformpt(Point p, RFrame rf)
+{
+	Point2 q;
+
+	q = (Point2){p.x, p.y, 1};
+	q = invrframexform(q, rf);
+	return (Point){q.x+0.5, q.y+0.5};
+}
+
+static Rectangle
+xformrect(Rectangle r, RFrame rf)
+{
+	r.min = xformpt(r.min, rf);
+	r.max = xformpt(r.max, rf);
+	return canonrect(r);
+}
+
 static void
 viewport_draw(Viewport *v, Image *dst, char *rname)
 {
 	if(v->drawfb == nil){
-		v->drawfb = allocimage(display, v->r, RGBA32, 0, 0);
+		v->drawfb = allocimage(display, v->fbr, RGBA32, 0, 0);
 		if(v->drawfb == nil)
 			sysfatal("allocimage: %r");
 	}
@@ -33,6 +51,7 @@ viewport_move(Viewport *v, Point2 p)
 	v->p = p.w == 0? addpt2(v->p, p): p;
 	rframematrix(m, *v);
 	v->Warp = mkwarp(m);
+	v->r = xformrect(v->fbr, *v);
 }
 
 static void
@@ -44,6 +63,7 @@ viewport_scale(Viewport *v, Point2 s)
 	v->by.y = s.y;
 	rframematrix(m, *v);
 	v->Warp = mkwarp(m);
+	v->r = xformrect(v->fbr, *v);
 }
 
 static void
@@ -56,18 +76,6 @@ static Framebuf *
 viewport_getfb(Viewport *v)
 {
 	return v->fbctl->getfb(v->fbctl);
-}
-
-static int
-viewport_getwidth(Viewport *v)
-{
-	return Dx(v->r)*v->bx.x;
-}
-
-static int
-viewport_getheight(Viewport *v)
-{
-	return Dy(v->r)*v->by.y;
 }
 
 static int
@@ -101,15 +109,14 @@ mkviewport(Rectangle r)
 	rframematrix(m, *v);
 	v->Warp = mkwarp(m);
 	v->fbctl = _mkfbctl(r);
-	v->r = r;
+	v->fbr = r;
+	v->r = xformrect(r, *v);
 	v->draw = viewport_draw;
 	v->memdraw = viewport_memdraw;
 	v->move = viewport_move;
 	v->scale = viewport_scale;
 	v->setfilter = viewport_setfilter;
 	v->getfb = viewport_getfb;
-	v->getwidth = viewport_getwidth;
-	v->getheight = viewport_getheight;
 	v->createraster = viewport_createraster;
 	v->fetchraster = viewport_fetchraster;
 	return v;

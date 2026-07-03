@@ -378,6 +378,7 @@ struct Viewport
 	Warp;
 	Framebufctl	*fbctl;
 	Rectangle	r;
+	Rectangle	fbr;
 	Image		*drawfb;
 	int		filter;
 
@@ -387,8 +388,6 @@ struct Viewport
 	void		(*scale)(Viewport*, Point2);
 	void		(*setfilter)(Viewport*, int);
 	Framebuf*	(*getfb)(Viewport*);
-	int		(*getwidth)(Viewport*);
-	int		(*getheight)(Viewport*);
 	int		(*createraster)(Viewport*, char*, ulong);
 	Raster*		(*fetchraster)(Viewport*, char*);
 };

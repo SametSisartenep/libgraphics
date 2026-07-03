@@ -7,24 +7,6 @@
 #include "graphics.h"
 #include "internal.h"
 
-static Point
-xformpt(Point p, RFrame rf)
-{
-	Point2 q;
-
-	q = (Point2){p.x, p.y, 1};
-	q = invrframexform(q, rf);
-	return (Point){q.x+0.5, q.y+0.5};
-}
-
-static Rectangle
-xformrect(Rectangle r, RFrame rf)
-{
-	r.min = xformpt(r.min, rf);
-	r.max = xformpt(r.max, rf);
-	return canonrect(r);
-}
-
 /*
  * scale[234]x filters
  *
@@ -163,9 +145,7 @@ framebufctl_draw(Framebufctl *ctl, Image *dst, char *name, Viewport *view)
 		r = r2;
 	}
 
-	dr = fb->r;
-	dr = xformrect(dr, *view);
-	dr = rectaddpt(dr, dst->r.min);
+	dr = rectaddpt(view->r, dst->r.min);
 	if(rectclip(&dr, dst->r)){
 		loadimage(view->drawfb, view->drawfb->r, _rasterbyteaddr(r, fb->r.min), Dx(fb->r)*Dy(fb->r)*4);
 		affinewarp(dst, dr, view->drawfb, view->drawfb->r.min, view, view->filter);
@@ -200,9 +180,7 @@ framebufctl_memdraw(Framebufctl *ctl, Memimage *dst, char *name, Viewport *view)
 		r = r2;
 	}
 
-	dr = fb->r;
-	dr = xformrect(dr, *view);
-	dr = rectaddpt(dr, dst->r.min);
+	dr = rectaddpt(view->r, dst->r.min);
 	if(rectclip(&dr, dst->r)){
 		tmp = _eallocmemimage(fb->r, RGBA32);
 		bdata0 = tmp->data->bdata;
