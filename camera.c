@@ -107,6 +107,25 @@ mkskyboxmodel(void)
 	return m;
 }
 
+static Renderjob *
+allocjob(void)
+{
+	Renderjob *j;
+
+	j = _emalloc(sizeof(Renderjob));
+	j->camera = _emalloc(sizeof(Camera));
+	j->donec = chancreate(sizeof(void*), 0);
+	return j;
+}
+
+static void
+freejob(Renderjob *j)
+{
+	chanfree(j->donec);
+	free(j->camera);
+	free(j);
+}
+
 static void
 updatestats(Camera *c, uvlong v)
 {
@@ -164,6 +183,8 @@ newcamera(void)
 	c = _emalloc(sizeof *c);
 	memset(c, 0, sizeof *c);
 	c->rendopts = RODepth;
+	c->rendjob = allocjob();
+	c->scenjob = allocjob();
 	return c;
 }
 
@@ -173,6 +194,8 @@ delcamera(Camera *c)
 	if(c == nil)
 		return;
 	rmviewport(c->view);
+	freejob(c->scenjob);
+	freejob(c->rendjob);
 	free(c);
 }
 
@@ -269,25 +292,22 @@ shootcamera(Camera *c)
 	static Shadertab skyboxshader = { nil, skyboxvs, skyboxfs };
 	Model *mdl;
 	Framebufctl *fbctl;
-	Renderjob *job;
+	Renderjob *job, *sjob;
 	uvlong t0, t1;
 
 	if(c == nil || c->view == nil || c->rctl == nil || c->scene == nil)
 		return;
 
 	fbctl = c->view->fbctl;
-
-	job = _emalloc(sizeof *job);
-	memset(job, 0, sizeof *job);
+	job = c->rendjob;
+	if(c->rctl->doprof)
+		memset(&job->times, 0, sizeof(job->times));
 	job->rctl = c->rctl;
 	job->fb = fbctl->getbb(fbctl);
-	job->camera = _emalloc(sizeof *c);
 	*job->camera = *c;
-	job->donec = chancreate(sizeof(void*), 0);
 
 	t0 = nanosec();
 	sendp(c->rctl->jobq, job);
-	recvp(job->donec);
 	/*
 	 * if the scene has a skybox, do another render pass,
 	 * filling in the pixels left untouched.
@@ -298,26 +318,31 @@ shootcamera(Camera *c)
 			mdl = mkskyboxmodel();
 			skyboxscene->addent(skyboxscene, newentity("skybox", mdl));
 		}
-		job->camera->cullmode = CullNone;
-		job->camera->fov = 90*DEG;
-		reloadcamera(job->camera);
-		job->camera->scene = skyboxscene;
-		job->camera->scene->skybox = c->scene->skybox;
-		sendp(c->rctl->jobq, job);
+		sjob = c->scenjob;
+		if(c->rctl->doprof)
+			memset(&sjob->times, 0, sizeof(sjob->times));
+		sjob->rctl = job->rctl;
+		sjob->fb = job->fb;
+		*sjob->camera = *job->camera;
+
+		sjob->camera->cullmode = CullNone;
+		sjob->camera->fov = 90*DEG;
+		reloadcamera(sjob->camera);
+		sjob->camera->scene = skyboxscene;
+		sjob->camera->scene->skybox = c->scene->skybox;
+
+		sendp(c->rctl->jobq, sjob);
+		recvp(sjob->donec);
+	}else
 		recvp(job->donec);
-	}
 	t1 = nanosec();
 	fbctl->swap(fbctl);
 	fbctl->reset(fbctl);
 
 	updatestats(c, t1-t0);
-	if(job->rctl->doprof){
+	if(c->rctl->doprof){
 		printtimings(job);
 		free(job->times.Tn);
 		free(job->times.Rn);
 	}
-
-	chanfree(job->donec);
-	free(job->camera);
-	free(job);
 }

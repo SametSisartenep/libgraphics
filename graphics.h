@@ -307,7 +307,6 @@ struct Renderjob
 	Framebuf	*fb;
 	Camera		*camera;
 	Channel		*donec;
-	Renderjob	*next;
 	struct {
 		Rendertime	R;	/* renderer */
 		Rendertime	E;	/* entityproc */
@@ -407,6 +406,8 @@ struct Camera
 	Matrix3		proj;		/* VCS to clip space xform */
 	Matrix3		invproj;	/* clip space to VCS xform */
 	Vertexattrs	uniforms;
+	Renderjob	*rendjob;
+	Renderjob	*scenjob;
 
 	struct {
 		uvlong	min, avg, max, acc, n, v;
