@@ -183,8 +183,8 @@ newcamera(void)
 	c = _emalloc(sizeof *c);
 	memset(c, 0, sizeof *c);
 	c->rendopts = RODepth;
-	c->rendjob = allocjob();
-	c->scenjob = allocjob();
+	c->mainjob = allocjob();
+	c->skyjob = allocjob();
 	return c;
 }
 
@@ -194,8 +194,8 @@ delcamera(Camera *c)
 	if(c == nil)
 		return;
 	rmviewport(c->view);
-	freejob(c->scenjob);
-	freejob(c->rendjob);
+	freejob(c->mainjob);
+	freejob(c->skyjob);
 	free(c);
 }
 
@@ -299,7 +299,7 @@ shootcamera(Camera *c)
 		return;
 
 	fbctl = c->view->fbctl;
-	job = c->rendjob;
+	job = c->mainjob;
 	if(c->rctl->doprof)
 		memset(&job->times, 0, sizeof(job->times));
 	job->rctl = c->rctl;
@@ -312,13 +312,14 @@ shootcamera(Camera *c)
 	 * if the scene has a skybox, do another render pass,
 	 * filling in the pixels left untouched.
 	 */
+	sjob = nil;
 	if(c->scene->skybox != nil){
 		if(skyboxscene == nil){
 			skyboxscene = newscene("skybox");
 			mdl = mkskyboxmodel();
 			skyboxscene->addent(skyboxscene, newentity("skybox", mdl));
 		}
-		sjob = c->scenjob;
+		sjob = c->skyjob;
 		if(c->rctl->doprof)
 			memset(&sjob->times, 0, sizeof(sjob->times));
 		sjob->rctl = job->rctl;
@@ -344,5 +345,10 @@ shootcamera(Camera *c)
 		printtimings(job);
 		free(job->times.Tn);
 		free(job->times.Rn);
+		if(sjob != nil){
+			printtimings(sjob);
+			free(sjob->times.Tn);
+			free(sjob->times.Rn);
+		}
 	}
 }

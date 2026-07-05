@@ -406,8 +406,8 @@ struct Camera
 	Matrix3		proj;		/* VCS to clip space xform */
 	Matrix3		invproj;	/* clip space to VCS xform */
 	Vertexattrs	uniforms;
-	Renderjob	*rendjob;
-	Renderjob	*scenjob;
+	Renderjob	*mainjob;
+	Renderjob	*skyjob;
 
 	struct {
 		uvlong	min, avg, max, acc, n, v;
