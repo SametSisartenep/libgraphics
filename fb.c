@@ -160,8 +160,8 @@ framebufctl_memdraw(Framebufctl *ctl, Memimage *dst, char *name, Viewport *view)
 {
 	Framebuf *fb;
 	Raster *r, *r2;
+	Memdata tmpd;
 	Memimage *tmp;
-	uchar *bdata0;
 	Rectangle dr;
 
 	qlock(ctl);
@@ -182,11 +182,12 @@ framebufctl_memdraw(Framebufctl *ctl, Memimage *dst, char *name, Viewport *view)
 
 	dr = rectaddpt(view->r, dst->r.min);
 	if(rectclip(&dr, dst->r)){
-		tmp = _eallocmemimage(fb->r, RGBA32);
-		bdata0 = tmp->data->bdata;
-		tmp->data->bdata = (void*)r->data;
+		memset(&tmpd, 0, sizeof tmpd);
+		tmpd.bdata = (uchar*)r->data;
+		tmpd.ref++;
+		tmp = allocmemimaged(fb->r, RGBA32, &tmpd);
+		assert(tmp != nil);
 		memaffinewarp(dst, dr, tmp, tmp->r.min, view, view->filter);
-		tmp->data->bdata = bdata0;
 		freememimage(tmp);
 	}
 
