@@ -1,2 +1,2 @@
 #!/bin/rc
-B *.[hcs] mkfile readme doc/*.ms TODO*
+B *.[hcs] mkfile readme doc/*.ms
