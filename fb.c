@@ -335,7 +335,6 @@ _mkfbctl(Rectangle r)
 
 	fc = _emalloc(sizeof *fc);
 	memset(fc, 0, sizeof *fc);
-	r = rectsubpt(r, r.min);
 	fc->fb[0] = _mkfb(r);
 	fc->fb[1] = _mkfb(r);
 	fc->draw = framebufctl_draw;

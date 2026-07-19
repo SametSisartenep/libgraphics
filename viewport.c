@@ -96,6 +96,7 @@ mkviewport(Rectangle r)
 	Viewport *v;
 	Matrix m;
 
+	r = rectsubpt(r, r.min);
 	if(badrect(r)){
 		werrstr("bad viewport rectangle");
 		return nil;
