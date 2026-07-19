@@ -148,7 +148,7 @@ framebufctl_draw(Framebufctl *ctl, Image *dst, char *name, Viewport *view)
 	dr = rectaddpt(view->r, dst->r.min);
 	if(rectclip(&dr, dst->r)){
 		loadimage(view->drawfb, view->drawfb->r, _rasterbyteaddr(r, fb->r.min), Dx(fb->r)*Dy(fb->r)*4);
-		affinewarp(dst, dr, view->drawfb, view->drawfb->r.min, view, view->filter);
+		affinewarp(dst, dr, view->drawfb, nil, view->drawfb->r.min, view, view->filter);
 	}
 
 	qunlock(ctl);
@@ -187,7 +187,7 @@ framebufctl_memdraw(Framebufctl *ctl, Memimage *dst, char *name, Viewport *view)
 		tmpd.ref++;
 		tmp = allocmemimaged(fb->r, RGBA32, &tmpd);
 		assert(tmp != nil);
-		memaffinewarp(dst, dr, tmp, tmp->r.min, view, view->filter);
+		memaffinewarp(dst, dst->r.min, dr, tmp, tmp->r.min, nil, ZP, view, view->filter, SoverD);
 		freememimage(tmp);
 	}
 
