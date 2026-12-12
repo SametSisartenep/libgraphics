@@ -288,8 +288,8 @@ printtimings(Renderjob *job)
 void
 shootcamera(Camera *c)
 {
+	static QLock scnlk;
 	static Scene *skyboxscene;
-	static Shadertab skyboxshader = { nil, skyboxvs, skyboxfs };
 	Model *mdl;
 	Framebufctl *fbctl;
 	Renderjob *job, *sjob;
@@ -298,15 +298,15 @@ shootcamera(Camera *c)
 	if(c == nil || c->view == nil || c->rctl == nil || c->scene == nil)
 		return;
 
-	fbctl = c->view->fbctl;
 	job = c->mainjob;
 	if(c->rctl->doprof)
 		memset(&job->times, 0, sizeof(job->times));
 	job->rctl = c->rctl;
+	fbctl = c->view->fbctl;
 	job->fb = fbctl->getbb(fbctl);
 	*job->camera = *c;
 
-	t0 = nanosec();
+	t0 = uptime();
 	sendp(c->rctl->jobq, job);
 	/*
 	 * if the scene has a skybox, do another render pass,
@@ -314,11 +314,14 @@ shootcamera(Camera *c)
 	 */
 	sjob = nil;
 	if(c->scene->skybox != nil){
+		qlock(&scnlk);
 		if(skyboxscene == nil){
 			skyboxscene = newscene("skybox");
 			mdl = mkskyboxmodel();
 			skyboxscene->addent(skyboxscene, newentity("skybox", mdl));
 		}
+		qunlock(&scnlk);
+
 		sjob = c->skyjob;
 		if(c->rctl->doprof)
 			memset(&sjob->times, 0, sizeof(sjob->times));
@@ -329,14 +332,14 @@ shootcamera(Camera *c)
 		sjob->camera->cullmode = CullNone;
 		sjob->camera->fov = 90*DEG;
 		reloadcamera(sjob->camera);
-		sjob->camera->scene = skyboxscene;
+		sjob->camera->scene = skyboxscene;	/* TODO duplicate scene to avoid a race on the next line */
 		sjob->camera->scene->skybox = c->scene->skybox;
 
 		sendp(c->rctl->jobq, sjob);
 		recvp(sjob->donec);
 	}else
 		recvp(job->donec);
-	t1 = nanosec();
+	t1 = uptime();
 	fbctl->swap(fbctl);
 	fbctl->reset(fbctl);
 

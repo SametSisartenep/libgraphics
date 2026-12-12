@@ -17,7 +17,6 @@ OFILES=\
 	shadeop.$O\
 	color.$O\
 	util.$O\
-	nanosec.$O\
 	marshal.$O\
 	bunch.$O\
 	`{fn : { test -f $1-$objtype.s\

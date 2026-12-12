@@ -525,7 +525,7 @@ rasterizer(void *arg)
 	while(recv(rp->taskc, &task) > 0){
 		job = task.job;
 		if(job->rctl->doprof && job->times.Rn[rp->id].t0 == 0)
-			job->times.Rn[rp->id].t0 = nanosec();
+			job->times.Rn[rp->id].t0 = uptime();
 
 		if(task.islast){
 			if(job->camera->rendopts & ROAbuff)
@@ -533,11 +533,11 @@ rasterizer(void *arg)
 
 			if(decref(job) == 0){
 				if(job->rctl->doprof)
-					job->times.Rn[rp->id].t1 = nanosec();
+					job->times.Rn[rp->id].t1 = uptime();
 
 				nbsend(job->donec, nil);
 			}else if(job->rctl->doprof)
-				job->times.Rn[rp->id].t1 = nanosec();
+				job->times.Rn[rp->id].t1 = uptime();
 			continue;
 		}
 
@@ -656,12 +656,12 @@ tiler(void *arg)
 	while(recv(tp->taskc, &task) > 0){
 		if(task.job->rctl->doprof
 		&& task.job->times.Tn[tp->id].t0 == 0)
-			task.job->times.Tn[tp->id].t0 = nanosec();
+			task.job->times.Tn[tp->id].t0 = uptime();
 
 		rtask.Commontask = task.Commontask;
 		if(task.islast){
 			if(task.job->rctl->doprof)
-				task.job->times.Tn[tp->id].t1 = nanosec();
+				task.job->times.Tn[tp->id].t1 = uptime();
 
 			if(decref(task.job) == 0){
 				if(task.job->camera->rendopts & ROAbuff)
@@ -835,7 +835,7 @@ entityproc(void *arg)
 
 	while(recv(ep->taskc, &task) > 0){
 		if(task.job->rctl->doprof && task.job->times.E.t0 == 0)
-			task.job->times.E.t0 = nanosec();
+			task.job->times.E.t0 = uptime();
 
 		/* prof: initialize timing slots for the next stages */
 		if(task.job->rctl->doprof && task.job->times.Tn == nil){
@@ -852,7 +852,7 @@ entityproc(void *arg)
 			for(i = 0; i < nproc; i++)
 				send(ttaskchans[i], &ttask);
 			if(task.job->rctl->doprof)
-				task.job->times.E.t1 = nanosec();
+				task.job->times.E.t1 = uptime();
 			continue;
 		}
 
@@ -899,7 +899,7 @@ renderer(void *arg)
 
 	while((job = recvp(rctl->jobq)) != nil){
 		if(rctl->doprof)
-			job->times.R.t0 = nanosec();
+			job->times.R.t0 = uptime();
 
 		job->id = lastid++;
 		sc = job->camera->scene;
@@ -923,7 +923,7 @@ renderer(void *arg)
 		send(ep->taskc, &task);
 
 		if(rctl->doprof)
-			job->times.R.t1 = nanosec();
+			job->times.R.t1 = uptime();
 	}
 }
 
