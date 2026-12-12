@@ -80,7 +80,6 @@ typedef struct Abuf		Abuf;
 typedef struct Raster		Raster;
 typedef struct Framebuf		Framebuf;
 typedef struct Framebufctl	Framebufctl;
-typedef struct Viewdrawctx	Viewdrawctx;
 typedef struct Viewport		Viewport;
 typedef struct Camera		Camera;
 
