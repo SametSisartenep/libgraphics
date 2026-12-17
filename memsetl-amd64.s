@@ -3,19 +3,18 @@ TEXT _memsetl(SB),1,$0
 	MOVQ	RARG, DI
 	MOVL	c+8(FP), AX
 	MOVQ	n+16(FP), CX
+	MOVQ	CX, DX
 
-	/* if not a multiple of 2, do longs at a time */
-	MOVQ	CX, BX
-	ANDQ	$1, BX
-	JNE	longs
-
-	/* set whole vlongs */
+	/* set vlongs at a time */
 	MOVL	AX, BX
 	SHLQ	$32, BX
 	ORQ	BX, AX
 	SHRQ	$1, CX
 	REP;	STOSQ
-	RET
-longs:
-	REP;	STOSL
+
+	/* then finish with a long if necessary */
+	ANDQ	$1, DX
+	JEQ	done
+	MOVL	AX, (DI)
+done:
 	RET
