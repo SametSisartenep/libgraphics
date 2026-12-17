@@ -265,11 +265,12 @@ struct Scene
 
 struct Shaderparams
 {
+	BVertex		*v;
 	Framebuf	*fb;
 	Camera		*camera;
 	Entity		*entity;
 	Scene		*scene;
-	BVertex		*v;
+	Cubemap		*skybox;
 	Point		p;	/* fragment position (fshader-only) */
 	uint		idx;	/* vertex index (vshader-only) */
 
@@ -305,6 +306,8 @@ struct Renderjob
 	Renderer	*rctl;
 	Framebuf	*fb;
 	Camera		*camera;
+	Scene		*scene;
+	Cubemap		*skybox;
 	Channel		*donec;
 	struct {
 		Rendertime	R;	/* renderer */

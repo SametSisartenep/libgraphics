@@ -544,7 +544,8 @@ rasterizer(void *arg)
 		fsp.fb = task.job->fb;
 		fsp.camera = task.job->camera;
 		fsp.entity = task.entity;
-		fsp.scene = task.job->camera->scene;
+		fsp.scene = task.job->scene;
+		fsp.skybox = task.job->skybox;
 		task.fsp = &fsp;
 		(*rasterfn[task.p.type])(&task);
 	}
@@ -679,7 +680,7 @@ tiler(void *arg)
 		vsp.fb = task.job->fb;
 		vsp.camera = task.job->camera;
 		vsp.entity = task.entity;
-		vsp.scene = task.job->camera->scene;
+		vsp.scene = task.job->scene;
 
 		initworkrects(wr, nproc, &vsp.fb->r);
 
@@ -902,7 +903,7 @@ renderer(void *arg)
 			job->times.R.t0 = uptime();
 
 		job->id = lastid++;
-		sc = job->camera->scene;
+		sc = job->scene;
 		if(sc->nents < 1){
 			nbsend(job->donec, nil);
 			continue;

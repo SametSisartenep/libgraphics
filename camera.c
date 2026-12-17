@@ -32,7 +32,7 @@ skyboxfs(Shaderparams *sp)
 	Vertexattr *va;
 
 	va = sp->getattr(sp, "dir");
-	return samplecubemap(sp->scene->skybox, va->p, neartexsampler);
+	return samplecubemap(sp->skybox, va->p, neartexsampler);
 }
 
 static Shadertab skyboxshader = {
@@ -305,6 +305,7 @@ shootcamera(Camera *c)
 	fbctl = c->view->fbctl;
 	job->fb = fbctl->getbb(fbctl);
 	*job->camera = *c;
+	job->scene = c->scene;
 
 	t0 = uptime();
 	sendp(c->rctl->jobq, job);
@@ -328,12 +329,11 @@ shootcamera(Camera *c)
 		sjob->rctl = job->rctl;
 		sjob->fb = job->fb;
 		*sjob->camera = *job->camera;
-
 		sjob->camera->cullmode = CullNone;
 		sjob->camera->fov = 90*DEG;
 		reloadcamera(sjob->camera);
-		sjob->camera->scene = skyboxscene;	/* TODO duplicate scene to avoid a race on the next line */
-		sjob->camera->scene->skybox = c->scene->skybox;
+		sjob->scene = skyboxscene;
+		sjob->skybox = c->scene->skybox;
 
 		sendp(c->rctl->jobq, sjob);
 		recvp(sjob->donec);
