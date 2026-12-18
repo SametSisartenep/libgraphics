@@ -383,6 +383,11 @@ initgradients(Gradients *∇, BPrimitive *prim, Point2 t[3], Point2 p0)
 	_berpvertex(&∇->v.v0, prim->v+0, prim->v+1, prim->v+2, ∇->bc.p0);
 	_berpvertex(&∇->v.dx, prim->v+0, prim->v+1, prim->v+2, ∇->bc.dx);
 	_berpvertex(&∇->v.dy, prim->v+0, prim->v+1, prim->v+2, ∇->bc.dy);
+
+	/* fill rule offsets */
+	if(!istoporleft(&t[1], &t[2])) ∇->bc.p0.x -= ε2 * ∇->bc.p0.w;
+	if(!istoporleft(&t[2], &t[0])) ∇->bc.p0.y -= ε2 * ∇->bc.p0.w;
+	if(!istoporleft(&t[0], &t[1])) ∇->bc.p0.z -= ε2 * ∇->bc.p0.w;
 }
 
 static Rectangle
@@ -454,11 +459,6 @@ rasterizetri(Rastertask *task)
 	_mulvertex(prim->v+2, prim->v[2].p.w);
 
 	initgradients(&∇, prim, t, (Point2){task->wr.min.x+0.5, task->wr.min.y+0.5, 1});
-
-	/* TODO find a good method to apply the fill rule */
-//	if(istoporleft(&t[1], &t[2])) ∇.bc.p0.x -= ∇.bc.dx.x + ∇.bc.dy.x;
-//	if(istoporleft(&t[2], &t[0])) ∇.bc.p0.y -= ∇.bc.dx.y + ∇.bc.dy.y;
-//	if(istoporleft(&t[0], &t[1])) ∇.bc.p0.z -= ∇.bc.dx.z + ∇.bc.dy.z;
 
 	for(p.y = task->wr.min.y; p.y < task->wr.max.y; p.y++){
 		bc = ∇.bc.p0;
