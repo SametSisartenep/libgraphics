@@ -69,7 +69,7 @@ getlightcolor(LightSource *l, Point3 p, Point3 n)
 		break;
 	case LightSpot:
 		/* see “Spotlights”, Real-Time Rendering 4th ed. § 5.2.2 */
-		ldir = mulpt3(l->dir, -1);
+		ldir = mulpt3(ldir, -1);
 		cθs = _Xdotvec3(ldir, l->dir);
 		cθu = cos(l->θu);
 		cθp = cos(l->θp);
