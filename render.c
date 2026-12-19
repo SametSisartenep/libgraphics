@@ -174,15 +174,19 @@ pushtoAbuf(Framebuf *fb, Point p, Color c, float z)
 
 	buf = &fb->abuf;
 	stk = &buf->stk[p.y*Dx(fb->r) + p.x];
-	if(stk->size % 16 == 0){
-		stk->items = _erealloc(stk->items, (stk->size + 16)*sizeof(*stk->items));
+	if(stk->size == stk->cap){
+		stk->cap += 16;
+		stk->items = _erealloc(stk->items, stk->cap*sizeof(*stk->items));
 		memset(&stk->items[stk->size], 0, 16*sizeof(*stk->items));
 	}
 
-	/* TODO don't push pixels that are behind opaque fragments */
-	for(i = 0; i < stk->size; i++)
+	for(i = 0; i < stk->size; i++){
 		if(z > stk->items[i].z)
 			break;
+		/* ignore pixels behind opaque fragments */
+		if(stk->items[i].c.a == 1)
+			return;
+	}
 
 	if(i < stk->size)
 		memmove(&stk->items[i+1], &stk->items[i], (stk->size - i)*sizeof(*stk->items));
@@ -191,11 +195,14 @@ pushtoAbuf(Framebuf *fb, Point p, Color c, float z)
 	if(stk->size++ < 1){
 		stk->p = p;
 		qlock(buf);
-		if(buf->nact % 64 == 0)
-			buf->act = _erealloc(buf->act, (buf->nact + 64)*sizeof(*buf->act));
+		if(buf->nact % 512 == 0)
+			buf->act = _erealloc(buf->act, (buf->nact + 512)*sizeof(*buf->act));
 		buf->act[buf->nact++] = stk;
 		qunlock(buf);
 	}
+	/* if the new pixel is opaque, ignore all fragments behind it */
+	if(c.a == 1)
+		stk->size = i+1;
 }
 
 static void

@@ -328,6 +328,7 @@ struct Astk
 	Point		p;
 	Fragment	*items;
 	ulong		size;
+	ulong		cap;
 };
 
 struct Abuf
