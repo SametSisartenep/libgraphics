@@ -216,9 +216,9 @@ squashAbuf(Framebuf *fb, Rectangle *wr, int blend)
 	buf = &fb->abuf;
 	cr = fb->rasters;
 	zr = cr->next;
-	for(y = wr->min.y; y < wr->max.y; y++)
-	for(x = wr->min.x; x < wr->max.x; x++){
-		stk = &buf->stk[y*Dx(*wr) + x];
+	for(y = wr->min.y; y < wr->max.y; y++){
+		stk = &buf->stk[y*Dx(*wr) + wr->min.x];
+	for(x = wr->min.x; x < wr->max.x; x++, stk++){
 		ss = stk->size;
 		if(ss < 1)
 			continue;
@@ -226,6 +226,7 @@ squashAbuf(Framebuf *fb, Rectangle *wr, int blend)
 			pixel(cr, stk->p, stk->items[ss].c, blend);
 		/* write to the depth buffer as well */
 		putdepth(zr, stk->p, stk->items[0].z);
+	}
 	}
 }
 
@@ -691,7 +692,7 @@ tiler(void *arg)
 
 		initworkrects(wr, nproc, &vsp.fb->r);
 
-		for(ep = task.eb; ep != task.ee; ep++){
+		for(ep = task.pb; ep != task.pe; ep++){
 			np = 1;	/* start with one. after clipping it might change */
 
 			p = assembleprim(&prim, ep, vsp.entity->mdl);
@@ -803,24 +804,28 @@ tiler(void *arg)
 }
 
 static void
-entityproc(void *arg)
+renderer(void *arg)
 {
-	Entityparam *ep;
+	Renderer *rctl;
+	Renderjob *job;
+	Scene *scn;
+	Entity *ent;
 	Channel **ttaskchans;
 	Channel **rtaskchans;
 	Tilerparam *tp;
 	Rasterparam *rp;
-	Entitytask task;
 	Tilertask ttask;
-	Primitive *eb, *ee;
+	Primitive *pb, *pe;
 	ulong stride, nprims, nproc, nworkers;
+	uvlong lastid;
 	int i;
 
-	threadsetname("entityproc");
+	threadsetname("renderer");
 
-	ep = arg;
+	rctl = arg;
+	lastid = 0;
 
-	nproc = ep->rctl->nprocs;
+	nproc = rctl->nprocs;
 	if(nproc > 2)
 		nproc /= 2;
 
@@ -841,77 +846,13 @@ entityproc(void *arg)
 		proccreate(rasterizer, rp, PROCSTKSZ);
 	}
 
-	while(recv(ep->taskc, &task) > 0){
-		if(task.job->rctl->doprof && task.job->times.E.t0 == 0)
-			task.job->times.E.t0 = uptime();
-
-		/* prof: initialize timing slots for the next stages */
-		if(task.job->rctl->doprof && task.job->times.Tn == nil){
-			assert(task.job->times.Rn == nil);
-			task.job->times.Tn = _emalloc(nproc*sizeof(Rendertime));
-			task.job->times.Rn = _emalloc(nproc*sizeof(Rendertime));
-			memset(task.job->times.Tn, 0, nproc*sizeof(Rendertime));
-			memset(task.job->times.Rn, 0, nproc*sizeof(Rendertime));
-		}
-
-		ttask.Commontask = task.Commontask;
-		if(task.islast){
-			task.job->ref = nproc;
-			for(i = 0; i < nproc; i++)
-				send(ttaskchans[i], &ttask);
-			if(task.job->rctl->doprof)
-				task.job->times.E.t1 = uptime();
-			continue;
-		}
-
-		eb = task.entity->mdl->prims->items;
-		nprims = task.entity->mdl->prims->nitems;
-		ee = eb + nprims;
-
-		if(nprims <= nproc){
-			nworkers = nprims;
-			stride = 1;
-		}else{
-			nworkers = nproc;
-			stride = nprims/nproc;
-		}
-
-		for(i = 0; i < nworkers; i++){
-			ttask.eb = eb + i*stride;
-			ttask.ee = i == nworkers-1? ee: ttask.eb + stride;
-			send(ttaskchans[i], &ttask);
-		}
-	}
-}
-
-static void
-renderer(void *arg)
-{
-	Renderer *rctl;
-	Renderjob *job;
-	Scene *sc;
-	Entity *ent;
-	Entityparam *ep;
-	Entitytask task;
-	uvlong lastid;
-
-	threadsetname("renderer");
-
-	rctl = arg;
-	lastid = 0;
-
-	ep = _emalloc(sizeof *ep);
-	ep->rctl = rctl;
-	ep->taskc = chancreate(sizeof(Entitytask), 256);
-	proccreate(entityproc, ep, PROCSTKSZ);
-
 	while((job = recvp(rctl->jobq)) != nil){
 		if(rctl->doprof)
 			job->times.R.t0 = uptime();
 
 		job->id = lastid++;
-		sc = job->scene;
-		if(sc->nents < 1){
+		scn = job->scene;
+		if(scn->nents < 1){
 			nbsend(job->donec, nil);
 			continue;
 		}
@@ -919,16 +860,44 @@ renderer(void *arg)
 		if(job->camera->rendopts & ROAbuff)
 			initAbuf(job->fb);
 
-		memset(&task, 0, sizeof task);
-		task.job = job;
-		for(ent = sc->ents.next; ent != &sc->ents; ent = ent->next){
-			task.entity = ent;
-			send(ep->taskc, &task);
+		memset(&ttask, 0, sizeof ttask);
+		ttask.job = job;
+		for(ent = scn->ents.next; ent != &scn->ents; ent = ent->next){
+			ttask.entity = ent;
+
+			/* prof: initialize timing slots for the next stages */
+			if(rctl->doprof && job->times.Tn == nil){
+				assert(job->times.Rn == nil);
+				job->times.Tn = _emalloc(nproc*sizeof(Rendertime));
+				job->times.Rn = _emalloc(nproc*sizeof(Rendertime));
+				memset(job->times.Tn, 0, nproc*sizeof(Rendertime));
+				memset(job->times.Rn, 0, nproc*sizeof(Rendertime));
+			}
+
+			pb = ent->mdl->prims->items;
+			nprims = ent->mdl->prims->nitems;
+			pe = pb + nprims;
+
+			if(nprims <= nproc){
+				nworkers = nprims;
+				stride = 1;
+			}else{
+				nworkers = nproc;
+				stride = nprims/nproc;
+			}
+
+			for(i = 0; i < nworkers; i++){
+				ttask.pb = pb + i*stride;
+				ttask.pe = i == nworkers-1? pe: ttask.pb + stride;
+				send(ttaskchans[i], &ttask);
+			}
 		}
 
 		/* mark end of job */
-		task.islast = 1;
-		send(ep->taskc, &task);
+		ttask.islast = 1;
+		job->ref = nproc;
+		for(i = 0; i < nproc; i++)
+			send(ttaskchans[i], &ttask);
 
 		if(rctl->doprof)
 			job->times.R.t1 = uptime();

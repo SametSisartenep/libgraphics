@@ -6,8 +6,6 @@ enum {
 typedef struct BPrimitive	BPrimitive;
 typedef struct Polygon		Polygon;
 typedef struct Commontask	Commontask;
-typedef struct Entityparam	Entityparam;
-typedef struct Entitytask	Entitytask;
 typedef struct Tilerparam	Tilerparam;
 typedef struct Tilertask	Tilertask;
 typedef struct Rasterparam	Rasterparam;
@@ -38,17 +36,6 @@ struct Commontask
 	int		islast;
 };
 
-struct Entityparam
-{
-	Renderer	*rctl;
-	Channel		*taskc;
-};
-
-struct Entitytask
-{
-	Commontask;
-};
-
 struct Tilerparam
 {
 	int		id;
@@ -61,7 +48,7 @@ struct Tilerparam
 struct Tilertask
 {
 	Commontask;
-	Primitive	*eb, *ee;
+	Primitive	*pb, *pe;
 };
 
 struct Rasterparam

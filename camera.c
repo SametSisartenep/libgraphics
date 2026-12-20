@@ -273,9 +273,8 @@ printtimings(Renderjob *job)
 {
 	int i;
 
-	fprint(2, "R %llud %llud\nE %llud %llud\n",
-		job->times.R.t0, job->times.R.t1,
-		job->times.E.t0, job->times.E.t1);
+	fprint(2, "R %llud %llud\n",
+		job->times.R.t0, job->times.R.t1);
 	for(i = 0; i < job->rctl->nprocs/2; i++)
 		fprint(2, "T%d %llud %llud\n", i,
 			job->times.Tn[i].t0, job->times.Tn[i].t1);

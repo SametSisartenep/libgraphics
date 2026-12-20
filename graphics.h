@@ -311,7 +311,6 @@ struct Renderjob
 	Channel		*donec;
 	struct {
 		Rendertime	R;	/* renderer */
-		Rendertime	E;	/* entityproc */
 		Rendertime	*Tn;	/* tilers */
 		Rendertime	*Rn;	/* rasterizers */
 	} times;
