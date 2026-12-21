@@ -41,7 +41,6 @@ struct Tilerparam
 	int		id;
 	Channel		*taskc;
 	Channel		**taskchans;	/* Channel*[nproc] */
-	Rectangle	*wr;		/* Rectangle[nproc] */
 	ulong		nproc;
 };
 

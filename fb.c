@@ -204,13 +204,29 @@ framebufctl_swap(Framebufctl *ctl)
 }
 
 static void
-resetAbuf(Abuf *buf)
+clearAbuf(Abuf *buf, ulong len)
 {
-	while(buf->nact--)
-		free(buf->act[buf->nact]->items);
-	free(buf->act);
-	free(buf->stk);
-	memset(buf, 0, sizeof *buf);
+	Astk *s, *e;
+
+	if((s = buf->stk) == nil)
+		return;
+
+	e = s + len;
+	for(; s < e; s++)
+		s->size = 0;
+}
+
+static void
+freeAbuf(Abuf *buf, ulong len)
+{
+	Astk *s, *e;
+
+	if((s = buf->stk) == nil)
+		return;
+
+	e = s + len;
+	for(; s < e; s++)
+		free(s->items);
 }
 
 static void
@@ -221,7 +237,7 @@ framebufctl_reset(Framebufctl *ctl)
 
 	/* address the back buffer—resetting the front buffer is VERBOTEN */
 	fb = ctl->getbb(ctl);
-	resetAbuf(&fb->abuf);
+	clearAbuf(&fb->abuf, Dx(fb->r)*Dy(fb->r));
 
 	r = fb->rasters;		/* color buffer */
 	_clearraster(r, 0);
@@ -325,6 +341,7 @@ _rmfb(Framebuf *fb)
 		nr = r->next;
 		_freeraster(r);
 	}
+	freeAbuf(&fb->abuf, Dx(fb->r)*Dy(fb->r));
 	free(fb);
 }
 
@@ -354,5 +371,6 @@ _rmfbctl(Framebufctl *fc)
 {
 	_rmfb(fc->fb[1]);
 	_rmfb(fc->fb[0]);
+	free(fc->wr);
 	free(fc);
 }

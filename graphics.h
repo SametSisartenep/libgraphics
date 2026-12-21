@@ -324,7 +324,6 @@ struct Fragment
 
 struct Astk
 {
-	Point		p;
 	Fragment	*items;
 	ulong		size;
 	ulong		cap;
@@ -332,10 +331,7 @@ struct Astk
 
 struct Abuf
 {
-	QLock;
 	Astk		*stk;	/* framebuffer fragment stacks */
-	Astk		**act;	/* active fragment stacks */
-	ulong		nact;
 };
 
 struct Raster
@@ -362,6 +358,7 @@ struct Framebufctl
 	QLock;
 	Framebuf	*fb[2];		/* double buffer */
 	uint		idx;		/* front buffer index */
+	Rectangle	*wr;		/* tiles */
 
 	void		(*draw)(Framebufctl*, Image*, char*, Viewport*);
 	void		(*memdraw)(Framebufctl*, Memimage*, char*, Viewport*);

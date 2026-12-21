@@ -191,18 +191,10 @@ pushtoAbuf(Framebuf *fb, Point p, Color c, float z)
 	if(i < stk->size)
 		memmove(&stk->items[i+1], &stk->items[i], (stk->size - i)*sizeof(*stk->items));
 	stk->items[i] = (Fragment){c, z};
-
-	if(stk->size++ < 1){
-		stk->p = p;
-		qlock(buf);
-		if(buf->nact % 512 == 0)
-			buf->act = _erealloc(buf->act, (buf->nact + 512)*sizeof(*buf->act));
-		buf->act[buf->nact++] = stk;
-		qunlock(buf);
-	}
 	/* if the new pixel is opaque, ignore all fragments behind it */
 	if(c.a == 1)
-		stk->size = i+1;
+		stk->size = i;
+	stk->size++;
 }
 
 static void
@@ -211,21 +203,22 @@ squashAbuf(Framebuf *fb, Rectangle *wr, int blend)
 	Abuf *buf;
 	Astk *stk;
 	Raster *cr, *zr;
-	int x, y, ss;
+	Point p;
+	int ss;
 
 	buf = &fb->abuf;
 	cr = fb->rasters;
 	zr = cr->next;
-	for(y = wr->min.y; y < wr->max.y; y++){
-		stk = &buf->stk[y*Dx(*wr) + wr->min.x];
-	for(x = wr->min.x; x < wr->max.x; x++, stk++){
+	for(p.y = wr->min.y; p.y < wr->max.y; p.y++){
+		stk = &buf->stk[p.y*Dx(*wr) + wr->min.x];
+	for(p.x = wr->min.x; p.x < wr->max.x; p.x++, stk++){
 		ss = stk->size;
 		if(ss < 1)
 			continue;
 		while(ss--)
-			pixel(cr, stk->p, stk->items[ss].c, blend);
+			pixel(cr, p, stk->items[ss].c, blend);
 		/* write to the depth buffer as well */
-		putdepth(zr, stk->p, stk->items[0].z);
+		putdepth(zr, p, stk->items[0].z);
 	}
 	}
 }
@@ -655,7 +648,6 @@ tiler(void *arg)
 	cp = _emalloc(16*sizeof(*cp));
 	taskchans = tp->taskchans;
 	nproc = tp->nproc;
-	wr = _emalloc(nproc*sizeof(Rectangle));
 
 	memset(&vsp, 0, sizeof vsp);
 	vsp.getuniform = sparams_getuniform;
@@ -673,13 +665,10 @@ tiler(void *arg)
 				task.job->times.Tn[tp->id].t1 = uptime();
 
 			if(decref(task.job) == 0){
-				if(task.job->camera->rendopts & ROAbuff)
-					initworkrects(wr, nproc, &task.job->fb->r);
-
 				task.job->ref = nproc;
 				for(i = 0; i < nproc; i++){
 					if(task.job->camera->rendopts & ROAbuff)
-						rtask.wr = wr[i];
+						rtask.wr = task.job->camera->view->fbctl->wr[i];
 					send(taskchans[i], &rtask);
 				}
 			}
@@ -689,8 +678,7 @@ tiler(void *arg)
 		vsp.camera = task.job->camera;
 		vsp.entity = task.entity;
 		vsp.scene = task.job->scene;
-
-		initworkrects(wr, nproc, &vsp.fb->r);
+		wr = vsp.camera->view->fbctl->wr;
 
 		for(ep = task.pb; ep != task.pe; ep++){
 			np = 1;	/* start with one. after clipping it might change */
@@ -859,6 +847,11 @@ renderer(void *arg)
 
 		if(job->camera->rendopts & ROAbuff)
 			initAbuf(job->fb);
+
+		if(job->camera->view->fbctl->wr == nil){
+			job->camera->view->fbctl->wr = _emalloc(nproc*sizeof(Rectangle));
+			initworkrects(job->camera->view->fbctl->wr, nproc, &job->fb->r);
+		}
 
 		memset(&ttask, 0, sizeof ttask);
 		ttask.job = job;
