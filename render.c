@@ -125,24 +125,25 @@ pixel(Raster *fb, Point p, Color c, int blend)
 }
 
 static int
-isvisible(Point3 p)
+isvisible(Point3 *p)
 {
-	if(p.x < -p.w || p.x > p.w ||
-	   p.y < -p.w || p.y > p.w ||
-	   p.z < -p.w || p.z > p.w)
+	if(p->x < -p->w || p->x > p->w ||
+	   p->y < -p->w || p->y > p->w ||
+	   p->z < -p->w || p->z > p->w)
 		return 0;
 	return 1;
 }
 
-static int
-isfacingback(BPrimitive *p)
+static double
+primsda(BPrimitive *p)
 {
-	double sa;	/* signed double area */
+	double p01x, p01y, p02x, p02y;
 
-	sa = p->v[0].p.x * p->v[1].p.y - p->v[0].p.y * p->v[1].p.x +
-	     p->v[1].p.x * p->v[2].p.y - p->v[1].p.y * p->v[2].p.x +
-	     p->v[2].p.x * p->v[0].p.y - p->v[2].p.y * p->v[0].p.x;
-	return sa <= 0;	/* 0 - CCW, 1 - CW */
+	p01x = p->v[1].p.x - p->v[0].p.x;
+	p01y = p->v[1].p.y - p->v[0].p.y;
+	p02x = p->v[2].p.x - p->v[0].p.x;
+	p02y = p->v[2].p.y - p->v[0].p.y;
+	return p02x * p01y - p02y * p01x;
 }
 
 static int
@@ -236,18 +237,15 @@ rasterizept(Rastertask *task)
 
 	prim = &task->p;
 	sp = task->fsp;
-
 	cr = sp->fb->rasters;
 	zr = cr->next;
-
 	ropts = sp->camera->rendopts;
-
-	p = (Point){prim->v[0].p.x, prim->v[0].p.y};
 
 	z = fclamp(prim->v[0].p.z, 0, 1);
 	if((ropts & RODepth) && z <= getdepth(zr, p))
 		return;
 
+	p = (Point){prim->v[0].p.x, prim->v[0].p.y};
 	*sp->v = prim->v[0];
 	sp->p = p;
 	c = prim->mtl->shaders->fs(sp);
@@ -276,10 +274,8 @@ rasterizeline(Rastertask *task)
 
 	prim = &task->p;
 	sp = task->fsp;
-
 	cr = sp->fb->rasters;
 	zr = cr->next;
-
 	ropts = sp->camera->rendopts;
 
 	p0 = (Point){prim->v[0].p.x, prim->v[0].p.y};
@@ -353,25 +349,27 @@ discard:
 }
 
 static Point3
-_barycoords(Point2 p0, Point2 p1, Point2 p2, Point2 p)
+_barycoords(Point2 t[3], Point2 p)
 {
-	Point2 p0p1 = subpt2(p1, p0);
-	Point2 p0p2 = subpt2(p2, p0);
-	Point2 pp0  = subpt2(p0, p);
+	Point2 p01, p02, pp0;
+	double y, z, a;
 
-	Point3 v = crossvec3(Vec3(p0p2.x, p0p1.x, pp0.x), Vec3(p0p2.y, p0p1.y, pp0.y));
+	p01 = subpt2(t[1], t[0]);
+	p02 = subpt2(t[2], t[0]);
+	pp0 = subpt2(t[0], p);
 
-	/* handle degenerate triangles */
-	if(fabs(v.z) < ε1)
-		return Pt3(-1,-1,-1,1);
+	y = pp0.x * p02.y - pp0.y * p02.x;
+	z = p01.x * pp0.y - p01.y * pp0.x;
+	a = p02.x * p01.y - p02.y * p01.x;
+
 	/* barycoords and inverse signed double area (for the gradients) */
-	return mulpt3((Point3){v.z - v.x - v.y, v.y, v.x, 1}, 1/v.z);
+	return mulpt3((Point3){a - z - y, y, z, 1}, 1/a);
 }
 
 static void
 initgradients(Gradients *∇, BPrimitive *prim, Point2 t[3], Point2 p0)
 {
-	∇->bc.p0 = _barycoords(t[0], t[1], t[2], p0);
+	∇->bc.p0 = _barycoords(t, p0);
 	∇->bc.dx = mulpt3((Point3){
 		t[2].y - t[1].y,
 		t[0].y - t[2].y,
@@ -392,15 +390,15 @@ initgradients(Gradients *∇, BPrimitive *prim, Point2 t[3], Point2 p0)
 }
 
 static Rectangle
-mktribbox(Point3 p0, Point3 p1, Point3 p2, Rectangle wr)
+mktribbox(Point2 t[3], Rectangle wr)
 {
 	Point l[6], *e0, *e1;
 	Rectangle r;
 
-	l[0] = (Point){p0.x+0.5, p0.y+0.5};
-	l[1] = (Point){p1.x+0.5, p1.y+0.5};
+	l[0] = (Point){t[0].x+0.5, t[0].y+0.5};
+	l[1] = (Point){t[1].x+0.5, t[1].y+0.5};
 	l[2] = l[1];
-	l[3] = (Point){p2.x+0.5, p2.y+0.5};
+	l[3] = (Point){t[2].x+0.5, t[2].y+0.5};
 	l[4] = l[3];
 	l[5] = l[0];
 
@@ -437,36 +435,35 @@ rasterizetri(Rastertask *task)
 	Point p;
 	Point2 t[3];
 	Point3 bc;
+	Rectangle wr;
 	Color c;
 	uint ropts;
 
 	prim = &task->p;
 	sp = task->fsp;
-
 	cr = sp->fb->rasters;
 	zr = cr->next;
-
 	ropts = sp->camera->rendopts;
-
-	task->wr = mktribbox(prim->v[0].p, prim->v[1].p, prim->v[2].p, task->wr);
 
 	t[0] = (Point2){prim->v[0].p.x, prim->v[0].p.y, 1};
 	t[1] = (Point2){prim->v[1].p.x, prim->v[1].p.y, 1};
 	t[2] = (Point2){prim->v[2].p.x, prim->v[2].p.y, 1};
+
+	wr = mktribbox(t, task->wr);
 
 	/* perspective divide vertex attributes */
 	_mulvertex(prim->v+0, prim->v[0].p.w);
 	_mulvertex(prim->v+1, prim->v[1].p.w);
 	_mulvertex(prim->v+2, prim->v[2].p.w);
 
-	initgradients(&∇, prim, t, (Point2){task->wr.min.x+0.5, task->wr.min.y+0.5, 1});
+	initgradients(&∇, prim, t, (Point2){wr.min.x+0.5, wr.min.y+0.5, 1});
 
-	for(p.y = task->wr.min.y; p.y < task->wr.max.y; p.y++){
+	for(p.y = wr.min.y; p.y < wr.max.y; p.y++){
 		bc = ∇.bc.p0;
 		*sp->v = ∇.v.v0;
-	for(p.x = task->wr.min.x; p.x < task->wr.max.x; p.x++){
-//		if(p.x == task->wr.min.x || p.x == task->wr.max.x-1
-//		|| p.y == task->wr.min.y || p.y == task->wr.max.y-1){
+	for(p.x = wr.min.x; p.x < wr.max.x; p.x++){
+//		if(p.x == wr.min.x || p.x == wr.max.x-1
+//		|| p.y == wr.min.y || p.y == wr.max.y-1){
 //			pixel(cr, p, (Color){1,0,0,1}, 0);
 //			putdepth(zr, p, 1);
 //		}
@@ -639,6 +636,7 @@ tiler(void *arg)
 	BPrimitive prim, *p, *cp;
 	Rectangle *wr, bbox;
 	Channel **taskchans;
+	double sda;
 	ulong nproc;
 	int i, np;
 
@@ -697,11 +695,10 @@ tiler(void *arg)
 				vsp.idx = 0;
 				p->v[0].p = p->mtl->shaders->vs(&vsp);
 
-				if(!isvisible(p->v[0].p))
+				if(!isvisible(&p->v[0].p))
 					break;
 
-				p->v[0].p = clip2ndc(p->v[0].p);
-				p->v[0].p = ndc2viewport(vsp.fb, p->v[0].p);
+				p->v[0].p = clip2viewport(vsp.fb, p->v[0].p);
 
 				bbox.min.x = p->v[0].p.x;
 				bbox.min.y = p->v[0].p.y;
@@ -720,17 +717,15 @@ tiler(void *arg)
 					p->v[i].p = p->mtl->shaders->vs(&vsp);
 				}
 
-				if(!isvisible(p->v[0].p) || !isvisible(p->v[1].p)){
+				if(!isvisible(&p->v[0].p) || !isvisible(&p->v[1].p)){
 					np = _clipprimitive(p, cp);
 					if(np < 1)
 						break;
 					p = cp;
 				}
 
-				p->v[0].p = clip2ndc(p->v[0].p);
-				p->v[1].p = clip2ndc(p->v[1].p);
-				p->v[0].p = ndc2viewport(vsp.fb, p->v[0].p);
-				p->v[1].p = ndc2viewport(vsp.fb, p->v[1].p);
+				p->v[0].p = clip2viewport(vsp.fb, p->v[0].p);
+				p->v[1].p = clip2viewport(vsp.fb, p->v[1].p);
 
 				bbox.min.x = min(p->v[0].p.x, p->v[1].p.x);
 				bbox.min.y = min(p->v[0].p.y, p->v[1].p.y);
@@ -751,26 +746,26 @@ tiler(void *arg)
 					p->v[i].p = p->mtl->shaders->vs(&vsp);
 				}
 
-				if(!isvisible(p->v[0].p) || !isvisible(p->v[1].p) || !isvisible(p->v[2].p)){
+				if(!isvisible(&p->v[0].p) || !isvisible(&p->v[1].p) || !isvisible(&p->v[2].p)){
 					np = _clipprimitive(p, cp);
 					p = cp;
 				}
 
 				for(; np--; p++){
-					p->v[0].p = clip2ndc(p->v[0].p);
-					p->v[1].p = clip2ndc(p->v[1].p);
-					p->v[2].p = clip2ndc(p->v[2].p);
+					p->v[0].p = clip2viewport(vsp.fb, p->v[0].p);
+					p->v[1].p = clip2viewport(vsp.fb, p->v[1].p);
+					p->v[2].p = clip2viewport(vsp.fb, p->v[2].p);
 
 					/* culling */
-					if(isfacingback(p)){
+					sda = primsda(p);
+					if(sda <= -ε1){
 						if(vsp.camera->cullmode == CullBack)
 							continue;
-					}else if(vsp.camera->cullmode == CullFront)
-						continue;
-
-					p->v[0].p = ndc2viewport(vsp.fb, p->v[0].p);
-					p->v[1].p = ndc2viewport(vsp.fb, p->v[1].p);
-					p->v[2].p = ndc2viewport(vsp.fb, p->v[2].p);
+					}else if(sda >= ε1){
+						if(vsp.camera->cullmode == CullFront)
+							continue;
+					}else
+						continue;	/* nil area/degenerate */
 
 					bbox.min.x = min(min(p->v[0].p.x, p->v[1].p.x), p->v[2].p.x);
 					bbox.min.y = min(min(p->v[0].p.y, p->v[1].p.y), p->v[2].p.y);

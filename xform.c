@@ -88,6 +88,22 @@ ndc2viewport(Framebuf *fb, Point3 p)
 }
 
 Point3
+clip2viewport(Framebuf *fb, Point3 p)
+{
+	double w, dx, dy;
+
+	w = p.w == 0? 0: 1.0/p.w;
+	dx = Dx(fb->r)*0.5;
+	dy = Dy(fb->r)*0.5;
+	return (Point3){
+		dx  + p.x*dx  * w,
+		dy  - p.y*dy  * w,
+		0.5 + p.z*0.5 * w,
+		w
+	};
+}
+
+Point3
 viewport2ndc(Framebuf *fb, Point3 p)
 {
 	p.x = 2*p.x/Dx(fb->r) - 1;

@@ -444,6 +444,7 @@ Point3	vcs2clip(Camera*, Point3);
 Point3	world2clip(Camera*, Point3);
 Point3	clip2ndc(Point3);
 Point3	ndc2viewport(Framebuf*, Point3);
+Point3	clip2viewport(Framebuf*, Point3);
 Point3	viewport2ndc(Framebuf*, Point3);
 Point3	ndc2vcs(Camera*, Point3);
 Point3	viewport2vcs(Camera*, Point3);
